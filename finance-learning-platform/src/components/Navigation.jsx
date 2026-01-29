@@ -11,6 +11,7 @@ const Navigation = () => {
     { path: '/modules', icon: 'fas fa-book', label: 'Learn' },
     { path: '/fundamentals', icon: 'fas fa-graduation-cap', label: 'Fundamentals' },
     { path: '/trading', icon: 'fas fa-chart-line', label: 'Practice' },
+    { path: '/mutual-funds', icon: 'fas fa-coins', label: 'Mutual Funds' },
     { path: '/charts', icon: 'fas fa-chart-area', label: 'Charts' },
     { path: '/screener', icon: 'fas fa-search', label: 'Screener' },
     { path: '/portfolio', icon: 'fas fa-briefcase', label: 'Portfolio' },

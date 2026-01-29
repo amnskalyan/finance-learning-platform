@@ -15,6 +15,7 @@ import PortfolioPage from './pages/PortfolioPage';
 import NewsPage from './pages/NewsPage';
 import MentorPage from './pages/MentorPage';
 import ProgressPage from './pages/ProgressPage';
+import MutualFundsPage from './pages/MutualFundsPage';
 import hybridDataService from './services/hybridDataService';
 
 function App() {
@@ -61,6 +62,7 @@ function App() {
                 <Route path="/modules" element={<ModulesPage />} />
                 <Route path="/fundamentals" element={<FundamentalsPage />} />
                 <Route path="/trading" element={<TradingPage />} />
+                <Route path="/mutual-funds" element={<MutualFundsPage />} />
                 <Route path="/charts" element={<ChartsPage />} />
                 <Route path="/screener" element={<ScreenerPage />} />
                 <Route path="/portfolio" element={<PortfolioPage />} />

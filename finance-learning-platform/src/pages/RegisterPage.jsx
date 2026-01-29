@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import hybridDataService from '../services/hybridDataService';
+import authService from '../services/authService';
 
 const RegisterPage = () => {
   const [formData, setFormData] = useState({
@@ -55,6 +56,7 @@ const RegisterPage = () => {
         }
         if (data.user) {
           localStorage.setItem('currentUser', JSON.stringify(data.user));
+          authService.setAuth(data.token, data.user);
         }
         
         // Redirect immediately to dashboard

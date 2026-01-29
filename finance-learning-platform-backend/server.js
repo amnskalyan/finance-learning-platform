@@ -3,12 +3,14 @@ const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const path = require("path");
+const { generateToken, hashPassword, comparePassword, authenticateToken } = require("./middleware/auth");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 // Import market routes
 const marketRoutes = require("./routes/market");
 const aiRoutes = require("./routes/ai");
 const tradingRoutes = require("./routes/trading");
+const mutualFundsRoutes = require("./routes/mutualFunds");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -32,73 +34,6 @@ const portfolios = [];
 // Make users globally accessible for trading routes
 global.users = users;
 
-// Create a demo user for testing
-const demoUser = {
-  id: 'demo-user-123',
-  username: 'demo_user',
-  email: 'demo@example.com',
-  password: 'hashed_password', // In real app, this would be hashed
-  balance: 100000,
-  holdings: [
-    {
-      symbol: 'TCS',
-      quantity: 5,
-      avgPrice: 3750,
-      timestamp: new Date()
-    },
-    {
-      symbol: 'HDFCBANK',
-      quantity: 10,
-      avgPrice: 1800,
-      timestamp: new Date()
-    }
-  ],
-  sips: [
-    {
-      id: 'sip-1',
-      name: 'Tech Growth SIP',
-      stocks: ['TCS', 'INFY', 'WIPRO'],
-      monthlyAmount: 5000,
-      expectedReturn: '18-22%',
-      risk: 'Medium-High',
-      description: 'Invest in top IT companies for long-term growth',
-      startDate: new Date('2024-01-01'),
-      nextInvestmentDate: new Date('2024-02-01'),
-      totalInvested: 55000,
-      currentValue: 62000,
-      active: true,
-      minInvestment: 12
-    },
-    {
-      id: 'sip-2',
-      name: 'Blue Chip SIP',
-      stocks: ['RELIANCE', 'HDFCBANK', 'ICICIBANK'],
-      monthlyAmount: 3000,
-      expectedReturn: '12-15%',
-      risk: 'Low-Medium',
-      description: 'Stable investment in market leaders',
-      startDate: new Date('2023-06-01'),
-      nextInvestmentDate: new Date('2024-02-01'),
-      totalInvested: 27000,
-      currentValue: 30500,
-      active: true,
-      minInvestment: 24
-    }
-  ],
-  tradingStats: {
-    totalTrades: 2,
-    winningTrades: 1,
-    totalProfit: 500,
-    totalLoss: 200
-  },
-  badges: [],
-  createdAt: new Date(),
-  lastLogin: new Date()
-};
-
-// Add demo user to the array
-users.push(demoUser);
-
 // Routes
 app.get("/", (req, res) => {
   res.json({ 
@@ -113,6 +48,8 @@ app.get("/", (req, res) => {
 app.use("/api/market", marketRoutes);
 // AI routes
 app.use("/api/ai", aiRoutes);
+// Mutual Funds routes
+app.use("/api/mutual-funds", mutualFundsRoutes);
 
 // Simple portfolio endpoint for testing (no auth required)
 app.get("/api/trading/portfolio", (req, res) => {
@@ -147,7 +84,7 @@ app.get("/api/trading/sips", (req, res) => {
 app.use("/api/trading", tradingRoutes);
 
 // User routes (simplified for demo)
-app.post("/api/users/register", (req, res) => {
+app.post("/api/users/register", async (req, res) => {
   const { username, email, password } = req.body;
   
   // Check if user already exists
@@ -156,73 +93,90 @@ app.post("/api/users/register", (req, res) => {
     return res.status(400).json({ message: "User already exists" });
   }
 
-  // Create new user
-  const user = {
-    id: users.length + 1,
-    username,
-    email,
-    password, // In production, hash this!
-    balance: 0,
-    learningProgress: {
-      completedModules: [],
-      currentStreak: 0,
-      totalStudyTime: 0
-    },
-    tradingStats: {
-      totalTrades: 0,
-      winningTrades: 0,
-      totalProfit: 0,
-      totalLoss: 0
-    },
-    badges: [],
-    createdAt: new Date()
-  };
+  try {
+    // Hash password
+    const hashedPassword = await hashPassword(password);
 
-  users.push(user);
+    // Create new user
+    const user = {
+      id: users.length + 1,
+      username,
+      email,
+      password: hashedPassword,
+      balance: 100000,
+      learningProgress: {
+        completedModules: [],
+        currentStreak: 0,
+        totalStudyTime: 0
+      },
+      tradingStats: {
+        totalTrades: 0,
+        winningTrades: 0,
+        totalProfit: 0,
+        totalLoss: 0
+      },
+      badges: [],
+      createdAt: new Date()
+    };
 
-  res.status(201).json({
-    message: "User created successfully",
-    token: "demo-token-" + user.id,
-    user: {
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      balance: user.balance
-    }
-  });
+    users.push(user);
+
+    // Generate JWT token
+    const token = generateToken(user.id);
+
+    res.status(201).json({
+      message: "User created successfully",
+      token,
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        balance: user.balance
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error creating user" });
+  }
 });
 
-app.post("/api/users/login", (req, res) => {
+app.post("/api/users/login", async (req, res) => {
   const { email, password } = req.body;
   
-  const user = users.find(u => u.email === email && u.password === password);
+  const user = users.find(u => u.email === email);
   if (!user) {
     return res.status(401).json({ message: "Invalid credentials" });
   }
 
-  res.json({
-    message: "Login successful",
-    token: "demo-token-" + user.id,
-    user: {
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      balance: user.balance,
-      learningProgress: user.learningProgress,
-      tradingStats: user.tradingStats,
-      badges: user.badges
+  try {
+    // Compare password
+    const isValidPassword = await comparePassword(password, user.password);
+    if (!isValidPassword) {
+      return res.status(401).json({ message: "Invalid credentials" });
     }
-  });
+
+    // Generate JWT token
+    const token = generateToken(user.id);
+
+    res.json({
+      message: "Login successful",
+      token,
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        balance: user.balance,
+        learningProgress: user.learningProgress,
+        tradingStats: user.tradingStats,
+        badges: user.badges
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error during login" });
+  }
 });
 
-app.get("/api/users/profile", (req, res) => {
-  const token = req.header("Authorization")?.replace("Bearer ", "");
-  
-  if (!token || !token.startsWith("demo-token-")) {
-    return res.status(401).json({ message: "Invalid token" });
-  }
-
-  const userId = parseInt(token.replace("demo-token-", ""));
+app.get("/api/users/profile", authenticateToken, (req, res) => {
+  const userId = req.userId;
   const user = users.find(u => u.id === userId);
   
   if (!user) {
@@ -243,14 +197,8 @@ app.get("/api/users/profile", (req, res) => {
 });
 
 // Portfolio routes
-app.get("/api/portfolio", (req, res) => {
-  const token = req.header("Authorization")?.replace("Bearer ", "");
-  
-  if (!token || !token.startsWith("demo-token-")) {
-    return res.status(401).json({ message: "Invalid token" });
-  }
-
-  const userId = parseInt(token.replace("demo-token-", ""));
+app.get("/api/portfolio", authenticateToken, (req, res) => {
+  const userId = req.userId;
   let portfolio = portfolios.find(p => p.userId === userId);
   
   if (!portfolio) {
@@ -267,14 +215,8 @@ app.get("/api/portfolio", (req, res) => {
   res.json({ portfolio });
 });
 
-app.post("/api/portfolio/add", (req, res) => {
-  const token = req.header("Authorization")?.replace("Bearer ", "");
-  
-  if (!token || !token.startsWith("demo-token-")) {
-    return res.status(401).json({ message: "Invalid token" });
-  }
-
-  const userId = parseInt(token.replace("demo-token-", ""));
+app.post("/api/portfolio/add", authenticateToken, (req, res) => {
+  const userId = req.userId;
   let portfolio = portfolios.find(p => p.userId === userId);
   
   if (!portfolio) {
@@ -307,14 +249,8 @@ app.post("/api/portfolio/add", (req, res) => {
 });
 
 // Trading routes
-app.post("/api/trading/execute", (req, res) => {
-  const token = req.header("Authorization")?.replace("Bearer ", "");
-  
-  if (!token || !token.startsWith("demo-token-")) {
-    return res.status(401).json({ message: "Invalid token" });
-  }
-
-  const userId = parseInt(token.replace("demo-token-", ""));
+app.post("/api/trading/execute", authenticateToken, (req, res) => {
+  const userId = req.userId;
   const user = users.find(u => u.id === userId);
   
   if (!user) {
@@ -344,14 +280,8 @@ app.post("/api/trading/execute", (req, res) => {
 });
 
 // Progress routes
-app.post("/api/progress/complete-module", (req, res) => {
-  const token = req.header("Authorization")?.replace("Bearer ", "");
-  
-  if (!token || !token.startsWith("demo-token-")) {
-    return res.status(401).json({ message: "Invalid token" });
-  }
-
-  const userId = parseInt(token.replace("demo-token-", ""));
+app.post("/api/progress/complete-module", authenticateToken, (req, res) => {
+  const userId = req.userId;
   const user = users.find(u => u.id === userId);
   
   if (!user) {

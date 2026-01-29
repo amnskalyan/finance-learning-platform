@@ -1,14 +1,34 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import hybridDataService from '../services/hybridDataService';
+import authService from '../services/authService';
 
 const Header = () => {
   const navigate = useNavigate();
-  const currentUser = hybridDataService.getCurrentUser();
+  const [currentUser, setCurrentUser] = useState(hybridDataService.getCurrentUser());
   const connectionStatus = hybridDataService.getConnectionStatus();
 
+  useEffect(() => {
+    const handleAuthUpdated = (e) => {
+      if (e?.detail?.user !== undefined) {
+        setCurrentUser(e.detail.user);
+        return;
+      }
+      setCurrentUser(hybridDataService.getCurrentUser());
+    };
+
+    window.addEventListener('auth:updated', handleAuthUpdated);
+    window.addEventListener('storage', handleAuthUpdated);
+    return () => {
+      window.removeEventListener('auth:updated', handleAuthUpdated);
+      window.removeEventListener('storage', handleAuthUpdated);
+    };
+  }, []);
+
   const handleLogout = () => {
+    authService.clearAuth();
     hybridDataService.logout();
+    setCurrentUser(null);
     navigate('/login');
   };
 
